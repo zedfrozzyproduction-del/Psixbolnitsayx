@@ -1,0 +1,743 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ТИХАЯ ПАЛАТА</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    overflow: hidden;
+    background: #000;
+    font-family: Arial, sans-serif;
+    color: white;
+    touch-action: none;
+}
+
+#game {
+    position: fixed;
+    inset: 0;
+}
+
+canvas {
+    display: block;
+}
+
+#hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+}
+
+#title {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    font-size: 15px;
+    letter-spacing: 3px;
+    color: #ddd;
+    text-shadow: 0 0 8px #000;
+}
+
+#stats {
+    position: absolute;
+    top: 48px;
+    left: 18px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: #ccc;
+    text-shadow: 0 0 8px black;
+}
+
+#message {
+    position: absolute;
+    bottom: 17%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 14px;
+    color: #ddd;
+    text-align: center;
+    text-shadow: 0 0 8px black;
+    width: 90%;
+}
+
+#crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    background: rgba(255,255,255,.6);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+
+#startScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: radial-gradient(#202020, #000 75%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    padding: 25px;
+}
+
+#startScreen h1 {
+    font-size: clamp(28px, 7vw, 52px);
+    letter-spacing: 7px;
+    color: #ddd;
+    text-shadow: 0 0 20px #777;
+    margin-bottom: 15px;
+}
+
+#startScreen p {
+    color: #999;
+    font-size: 14px;
+    line-height: 1.7;
+    max-width: 430px;
+    margin-bottom: 25px;
+}
+
+.mainButton {
+    padding: 15px 35px;
+    background: #171717;
+    border: 1px solid #777;
+    color: white;
+    font-size: 15px;
+    letter-spacing: 3px;
+    cursor: pointer;
+}
+
+.mainButton:active {
+    background: #444;
+}
+
+#loading {
+    color: #aaa;
+    font-size: 12px;
+    margin-top: 15px;
+}
+
+#controls {
+    display: none;
+}
+
+#joystick {
+    position: fixed;
+    bottom: 30px;
+    left: 25px;
+    width: 125px;
+    height: 125px;
+    border: 2px solid rgba(255,255,255,.3);
+    background: rgba(30,30,30,.35);
+    border-radius: 50%;
+    z-index: 10;
+    touch-action: none;
+}
+
+#stick {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    left: 36px;
+    top: 36px;
+    border-radius: 50%;
+    background: rgba(200,200,200,.55);
+    border: 1px solid white;
+}
+
+#lookArea {
+    position: fixed;
+    right: 0;
+    top: 0;
+    width: 58%;
+    height: 75%;
+    z-index: 4;
+    touch-action: none;
+}
+
+.touchButton {
+    position: fixed;
+    z-index: 12;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: rgba(25,25,25,.75);
+    border: 1px solid rgba(255,255,255,.5);
+    color: white;
+    font-size: 11px;
+    touch-action: none;
+}
+
+#flashButton {
+    right: 25px;
+    bottom: 115px;
+}
+
+#runButton {
+    right: 100px;
+    bottom: 30px;
+}
+
+#interactButton {
+    right: 25px;
+    bottom: 30px;
+}
+
+#loadingError {
+    color: #ff7777;
+    margin-top: 12px;
+    max-width: 300px;
+    font-size: 12px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    #controls {
+        display: block;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="game"></div>
+
+<div id="hud">
+    <div id="title">ТИХАЯ ПАЛАТА</div>
+
+    <div id="stats">
+        <div>РАССУДОК: <span id="sanity">100</span>%</div>
+        <div>БАТАРЕЯ: <span id="battery">100</span>%</div>
+        <div>ФОНАРИК: <span id="flashState">ВЫКЛ</span></div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="message">Здесь слишком тихо...</div>
+</div>
+
+<div id="controls">
+    <div id="joystick">
+        <div id="stick"></div>
+    </div>
+
+    <div id="lookArea"></div>
+
+    <button class="touchButton" id="flashButton">СВЕТ</button>
+    <button class="touchButton" id="runButton">БЕГ</button>
+    <button class="touchButton" id="interactButton">E</button>
+</div>
+
+<div id="startScreen">
+    <h1>ТИХАЯ ПАЛАТА</h1>
+    <p>
+        ПСИХИАТРИЧЕСКАЯ БОЛЬНИЦА №7<br>
+        1986 ГОД<br><br>
+        Вы очнулись в неизвестном месте.<br>
+        Вы не помните, как сюда попали.<br>
+        Найдите выход.
+    </p>
+
+    <button class="mainButton" id="startButton">НАЧАТЬ</button>
+    <div id="loading">Загрузка игры...</div>
+    <div id="loadingError"></div>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+import { GLTFLoader } from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+
+/* ОСНОВА */
+
+const container = document.getElementById('game');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050505);
+scene.fog = new THREE.FogExp2(0x050505, 0.035);
+
+const camera = new THREE.PerspectiveCamera(
+    75,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    500
+);
+
+camera.position.set(0, 1.65, 4);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance'
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = false;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+container.appendChild(renderer.domElement);
+
+/* СВЕТ */
+
+scene.add(new THREE.AmbientLight(0x555555, 0.35));
+
+const moonLight = new THREE.DirectionalLight(0x71809a, 0.35);
+moonLight.position.set(5, 10, 5);
+scene.add(moonLight);
+
+const flashlight = new THREE.SpotLight(
+    0xffffff,
+    35,
+    22,
+    Math.PI / 7,
+    0.45,
+    1
+);
+
+flashlight.position.set(0, 0, 0);
+flashlight.target.position.set(0, 0, -1);
+
+camera.add(flashlight);
+camera.add(flashlight.target);
+scene.add(camera);
+
+/* ЗАГРУЗКА МОДЕЛЕЙ */
+
+const loader = new GLTFLoader();
+
+let loadedModels = 0;
+let failedModels = 0;
+let worldReady = false;
+
+function loadModel(path, name) {
+    return new Promise((resolve) => {
+        loader.load(
+            path,
+            (gltf) => {
+                gltf.scene.name = name;
+                scene.add(gltf.scene);
+
+                loadedModels++;
+
+                document.getElementById('loading').textContent =
+                    'Загружено моделей: ' + loadedModels + '/2';
+
+                resolve(true);
+            },
+            undefined,
+            (error) => {
+                console.error('Ошибка загрузки:', path, error);
+                failedModels++;
+                resolve(false);
+            }
+        );
+    });
+}
+
+async function loadWorld() {
+    await loadModel(
+        './assets/models/F07/ward.glb',
+        'HospitalWard'
+    );
+
+    await loadModel(
+        './assets/models/F07/corridor.glb',
+        'HospitalCorridor'
+    );
+
+    worldReady = true;
+
+    if (failedModels > 0) {
+        document.getElementById('loading').textContent =
+            'Не все модели загрузились.';
+        document.getElementById('loadingError').textContent =
+            'Проверь папку assets/models/F07 и названия GLB-файлов.';
+    } else {
+        document.getElementById('loading').textContent =
+            'Модели загружены. Можно начинать.';
+    }
+}
+
+loadWorld();
+
+/* ПЕРЕМЕННЫЕ ИГРЫ */
+
+let gameStarted = false;
+let flashlightOn = false;
+let battery = 100;
+let sanity = 100;
+let running = false;
+
+let yaw = 0;
+let pitch = 0;
+
+const keys = {};
+
+const velocity = new THREE.Vector3();
+const direction = new THREE.Vector3();
+
+let joystickX = 0;
+let joystickY = 0;
+
+const clock = new THREE.Clock();
+
+/* КЛАВИАТУРА */
+
+window.addEventListener('keydown', (event) => {
+    keys[event.code] = true;
+
+    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+        running = true;
+    }
+
+    if (event.code === 'KeyF') {
+        toggleFlashlight();
+    }
+
+    if (event.code === 'KeyE') {
+        interact();
+    }
+});
+
+window.addEventListener('keyup', (event) => {
+    keys[event.code] = false;
+
+    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+        running = false;
+    }
+});
+
+/* ФОНАРИК */
+
+function toggleFlashlight() {
+    if (!gameStarted) return;
+
+    if (battery <= 0 && !flashlightOn) return;
+
+    flashlightOn = !flashlightOn;
+    flashlight.visible = flashlightOn;
+
+    document.getElementById('flashState').textContent =
+        flashlightOn ? 'ВКЛ' : 'ВЫКЛ';
+}
+
+flashlight.visible = false;
+
+document.getElementById('flashButton').addEventListener(
+    'pointerdown',
+    (event) => {
+        event.preventDefault();
+        toggleFlashlight();
+    }
+);
+
+/* МОБИЛЬНЫЙ ДЖОЙСТИК */
+
+const joystick = document.getElementById('joystick');
+const stick = document.getElementById('stick');
+
+let joystickActive = false;
+let joystickPointer = null;
+
+function resetJoystick() {
+    joystickActive = false;
+    joystickPointer = null;
+    joystickX = 0;
+    joystickY = 0;
+
+    stick.style.left = '36px';
+    stick.style.top = '36px';
+}
+
+joystick.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+
+    joystickActive = true;
+    joystickPointer = event.pointerId;
+
+    joystick.setPointerCapture(event.pointerId);
+    moveJoystick(event);
+});
+
+joystick.addEventListener('pointermove', (event) => {
+    if (!joystickActive || event.pointerId !== joystickPointer) return;
+
+    moveJoystick(event);
+});
+
+joystick.addEventListener('pointerup', resetJoystick);
+joystick.addEventListener('pointercancel', resetJoystick);
+
+function moveJoystick(event) {
+    const rect = joystick.getBoundingClientRect();
+
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+
+    let dx = event.clientX - centerX;
+    let dy = event.clientY - centerY;
+
+    const maxDistance = 38;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+
+    if (distance > maxDistance) {
+        dx = dx / distance * maxDistance;
+        dy = dy / distance * maxDistance;
+    }
+
+    joystickX = dx / maxDistance;
+    joystickY = dy / maxDistance;
+
+    stick.style.left = (36 + dx) + 'px';
+    stick.style.top = (36 + dy) + 'px';
+}
+
+/* ПОВОРОТ КАМЕРЫ НА ТЕЛЕФОНЕ */
+
+const lookArea = document.getElementById('lookArea');
+
+let looking = false;
+let lastLookX = 0;
+let lastLookY = 0;
+
+lookArea.addEventListener('pointerdown', (event) => {
+    if (!gameStarted) return;
+
+    looking = true;
+    lastLookX = event.clientX;
+    lastLookY = event.clientY;
+
+    lookArea.setPointerCapture(event.pointerId);
+});
+
+lookArea.addEventListener('pointermove', (event) => {
+    if (!looking) return;
+
+    const dx = event.clientX - lastLookX;
+    const dy = event.clientY - lastLookY;
+
+    yaw -= dx * 0.004;
+    pitch -= dy * 0.004;
+
+    pitch = THREE.MathUtils.clamp(
+        pitch,
+        -Math.PI / 2.2,
+        Math.PI / 2.2
+    );
+
+    lastLookX = event.clientX;
+    lastLookY = event.clientY;
+});
+
+lookArea.addEventListener('pointerup', () => {
+    looking = false;
+});
+
+lookArea.addEventListener('pointercancel', () => {
+    looking = false;
+});
+
+/* БЕГ */
+
+const runButton = document.getElementById('runButton');
+
+runButton.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    running = true;
+});
+
+runButton.addEventListener('pointerup', () => {
+    running = false;
+});
+
+runButton.addEventListener('pointercancel', () => {
+    running = false;
+});
+
+runButton.addEventListener('pointerleave', () => {
+    running = false;
+});
+
+/* ВЗАИМОДЕЙСТВИЕ */
+
+function interact() {
+    if (!gameStarted) return;
+
+    document.getElementById('message').textContent =
+        'Здесь пока нечего использовать...';
+
+    setTimeout(() => {
+        document.getElementById('message').textContent =
+            'Здесь слишком тихо...';
+    }, 1800);
+}
+
+document.getElementById('interactButton').addEventListener(
+    'pointerdown',
+    (event) => {
+        event.preventDefault();
+        interact();
+    }
+);
+
+/* МЫШЬ */
+
+document.addEventListener('mousemove', (event) => {
+    if (!gameStarted) return;
+    if (document.pointerLockElement !== renderer.domElement) return;
+
+    yaw -= event.movementX * 0.002;
+    pitch -= event.movementY * 0.002;
+
+    pitch = THREE.MathUtils.clamp(
+        pitch,
+        -Math.PI / 2.2,
+        Math.PI / 2.2
+    );
+});
+
+/* СТАРТ */
+
+document.getElementById('startButton').addEventListener(
+    'click',
+    () => {
+        if (!worldReady) {
+            document.getElementById('loading').textContent =
+                'Подожди, модели ещё загружаются...';
+            return;
+        }
+
+        gameStarted = true;
+
+        document.getElementById('startScreen').style.display = 'none';
+
+        if (!('ontouchstart' in window)) {
+            renderer.domElement.requestPointerLock?.();
+        }
+
+        clock.start();
+    }
+);
+
+/* ДВИЖЕНИЕ */
+
+function updateMovement(delta) {
+    const speed = running ? 5.2 : 2.8;
+
+    let forward = 0;
+    let side = 0;
+
+    if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) side -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) side += 1;
+
+    forward += -joystickY;
+    side += joystickX;
+
+    const length = Math.sqrt(forward * forward + side * side);
+
+    if (length > 1) {
+        forward /= length;
+        side /= length;
+    }
+
+    direction.set(0, 0, 0);
+
+    direction.x += Math.sin(yaw) * forward;
+    direction.z += -Math.cos(yaw) * forward;
+
+    direction.x += Math.cos(yaw) * side;
+    direction.z += Math.sin(yaw) * side;
+
+    camera.position.x += direction.x * speed * delta;
+    camera.position.z += direction.z * speed * delta;
+
+    camera.position.x = THREE.MathUtils.clamp(
+        camera.position.x, -40, 40
+    );
+
+    camera.position.z = THREE.MathUtils.clamp(
+        camera.position.z, -40, 40
+    );
+
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+}
+
+/* ИГРОВЫЕ ПОКАЗАТЕЛИ */
+
+function updateStats(delta) {
+    if (flashlightOn) {
+        battery -= delta * 1.8;
+
+        if (battery <= 0) {
+            battery = 0;
+            flashlightOn = false;
+            flashlight.visible = false;
+
+            document.getElementById('flashState').textContent =
+                'ВЫКЛ';
+        }
+    }
+
+    battery = Math.max(0, battery);
+
+    document.getElementById('battery').textContent =
+        Math.floor(battery);
+
+    document.getElementById('sanity').textContent =
+        Math.floor(sanity);
+}
+
+/* ОСНОВНОЙ ЦИКЛ */
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    const delta = Math.min(clock.getDelta(), 0.05);
+
+    if (gameStarted) {
+        updateMovement(delta);
+        updateStats(delta);
+    }
+
+    renderer.render(scene, camera);
+}
+
+animate();
+
+/* ИЗМЕНЕНИЕ РАЗМЕРА */
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+
+    renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio, 1.5)
+    );
+});
+
+</script>
+</body>
+</html>
